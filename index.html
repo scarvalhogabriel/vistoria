@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vistoria de Recebimento de Unidade</title>
+<style>
+:root{--bg:#f2f4f8;--card:#fff;--tx:#16202e;--mut:#5b6677;--line:#d5dbe5;--navy:#1f3864;--ok:#1b7f45;--no:#b3261e;--na:#6b7280}
+@media(prefers-color-scheme:dark){:root{--bg:#10141b;--card:#1a212c;--tx:#e8ecf3;--mut:#9aa6b8;--line:#2f3a4b;--navy:#2c4a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:2;background:var(--navy);color:#fff;padding:10px 16px}
+header b{display:block}header small{opacity:.85}
+main{max-width:640px;margin:0 auto;padding:12px 12px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
+input[type=text],input[type=date],textarea,select{width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
+button,.btn{font:inherit;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:8px 12px;cursor:pointer}
+.seg{display:flex;gap:6px;margin:10px 0 8px}.seg button{flex:1;font-size:14px;padding:6px}
+.seg button[aria-pressed=true]{color:#fff;font-weight:700}
+.seg .ok[aria-pressed=true]{background:var(--ok)}.seg .no[aria-pressed=true]{background:var(--no)}.seg .na[aria-pressed=true]{background:var(--na)}
+details{margin-bottom:10px}summary{background:var(--navy);color:#fff;border-radius:8px;padding:12px;font-weight:600;cursor:pointer}
+summary span{float:right;margin-left:8px;font-weight:400;opacity:.85}
+summary::after{content:"";display:block;clear:both}
+summary{list-style-position:inside}
+details .card{margin:8px 0 0}
+.fotos{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.foto{width:calc(50% - 4px)}.foto img{width:100%;height:120px;object-fit:cover;border-radius:8px;display:block}
+.foto input[type=text]{font-size:14px;margin:4px 0}.foto button{width:100%;font-size:13px}
+.addf{display:inline-block;margin-top:8px}.addf input{display:none}
+.primary{width:100%;background:var(--navy);color:#fff;font-weight:700;margin-top:8px}
+.row{display:flex;gap:8px}.row select{flex:1}
+#msg{font-size:14px;margin-top:8px}
+</style>
+</head>
+<body>
+<header><b>Vistoria de Recebimento</b><small id="prog">Carregando…</small></header>
+<main>
+<div class="card">
+ <label for="sel">Vistoria</label>
+ <div class="row"><select id="sel"></select><button id="nova">Nova</button></div>
+ <label for="empreendimento">Empreendimento</label><input type="text" id="empreendimento">
+ <label for="endereco">Endereço</label><input type="text" id="endereco">
+ <label for="unidade">Unidade / Bloco</label><input type="text" id="unidade">
+ <label for="data">Data da vistoria</label><input type="date" id="data">
+</div>
+<div id="lista"></div>
+<div class="card">
+ <b>Outras fotos</b><div id="gerais"></div>
+ <label for="obs">Observações gerais</label><textarea id="obs" rows="4"></textarea>
+ <label>Status da vistoria</label>
+ <div class="seg" id="status"><button class="ok" data-v="APROVADO">Aprovado</button><button class="no" data-v="REPROVADO">Reprovado</button></div>
+ <button class="primary" id="pdf">Gerar PDF</button>
+ <div id="msg" role="status"></div>
+ <button id="del" style="width:100%;margin-top:16px">Excluir esta vistoria</button>
+</div>
+<p style="font-size:13px;color:var(--mut)">Os dados e fotos ficam salvos somente neste aparelho e navegador. Gere o PDF ao terminar cada vistoria.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const GRUPOS=[["Documentação e conferência contratual", ["Compare a distribuição dos cômodos e os vãos com a planta contratada.", "Confira os acabamentos e equipamentos previstos no memorial descritivo.", "Compare as alterações entregues com os pedidos de personalização aprovados.", "Registre quais manuais, garantias e contatos de assistência recebeu."]], ["Instalações elétricas", ["Compare tomadas, interruptores e pontos de iluminação com a planta. Teste a iluminação disponível.", "Confira os pontos previstos para geladeira, forno, cooktop e lava-louças.", "Confira as etiquetas dos circuitos e o acabamento externo do quadro elétrico.", "Peça à equipe da construtora que demonstre o funcionamento das tomadas e registre os pontos sem teste."]], ["Comunicação, dados, TV e ar-condicionado", ["Teste campainha e comunicação com a portaria.", "Localize os pontos de dados, TV e ar-condicionado previstos no contrato."]], ["Instalações hidráulicas e sanitárias", ["Abra a torneira e observe a vazão. Após fechar, veja se pinga.", "Com água correndo, verifique o escoamento e procure gotas sob o sifão.", "Teste a torneira do tanque e observe as conexões durante o escoamento.", "Confira a posição da alimentação de água, saída de esgoto e tomada da lavadora.", "Confira o acesso aos registros e a identificação dos pontos do aquecedor.", "Acione a descarga. Observe o enchimento e se a água continua correndo.", "Abra a torneira e observe se há vazamentos no sifão ou nas conexões.", "Confira os pontos do chuveiro e o funcionamento dos registros disponíveis.", "Observe se a água do box segue para o ralo ou passa para a área seca.", "Confira se o ralo está livre e se há água acumulada após o teste de escoamento.", "Identifique o registro geral de água e solicite a demonstração de abertura e fechamento."]], ["Instalações de gás", ["Confira a posição do ponto de gás e peça o registro do teste à construtora."]], ["Exaustão e ventilação", ["Compare a saída de exaustão e as aberturas de ventilação com o projeto.", "Confira o funcionamento da janela ou do exaustor previsto."]], ["Esquadrias, portas e vidros", ["Abra e feche a porta. Veja se raspa no piso ou bate no batente.", "Teste cada chave e a fechadura pelos dois lados.", "Abra e feche as folhas das janelas. Confira trincos, vidros e vedações aparentes.", "Confira o funcionamento das portas e maçanetas. Observe folgas e atritos.", "Veja se a janela abre e trava sem interferir nas instalações.", "Teste a maçaneta e o fecho de privacidade.", "Abra e feche a porta de acesso. Confira trilhos, fechos e vidros.", "Observe o guarda-corpo à distância. Registre vidros danificados ou peças ausentes."]], ["Revestimentos, pisos e rodapés", ["Observe o piso na entrada e nos cantos. Procure riscos, lascas e peças soltas.", "Confira se os rodapés estão firmes e se as emendas estão fechadas.", "Examine piso, revestimentos e juntas. Registre trincas, lascas ou falhas de rejunte."]], ["Pintura e acabamentos", ["Confira pintura, guarnições, soleira e identificação da unidade.", "Observe paredes e teto à luz natural. Registre manchas, fissuras e falhas de pintura.", "Observe o teto e as paredes, inclusive junto às tubulações. Procure manchas e umidade."]], ["Louças, metais e bancadas", ["Confira se a bancada tem lascas, riscos ou frestas junto à parede.", "Observe a fixação e a vedação da cuba.", "Verifique se a bacia está firme e se há umidade ao redor da base.", "Confira a cuba, a bancada, os cantos e a vedação junto à parede.", "Confira a bancada, a churrasqueira e os pontos de água contratados."]]];
+const $=id=>document.getElementById(id);
+const CAMPOS=['empreendimento','endereco','unidade','data','obs'];
+const ITENS=[];GRUPOS.forEach(([g,l])=>l.forEach(t=>ITENS.push({n:ITENS.length+1,g,t})));
+let db=null,todas=[],V,timer;
+const dlP=window.claude?.use?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const msg=t=>$('msg').textContent=t;
+const nova=()=>{const d=new Date();return{id:Date.now(),empreendimento:'',endereco:'',unidade:'',data:new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),obs:'',status:'',itens:{},fotos:[]}};
+
+function abrir(){return new Promise(res=>{try{const r=indexedDB.open('vistorias',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('v',{keyPath:'id'});
+ r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
+const falha=()=>msg('Atenção: este navegador não está salvando os dados. Gere o PDF antes de sair.');
+function gravar(){clearTimeout(timer);timer=null;if(!db)return falha();
+ try{const t=db.transaction('v','readwrite');t.objectStore('v').put(V);t.onabort=falha}catch(e){falha()}}
+function salvar(){clearTimeout(timer);timer=setTimeout(gravar,300)}
+addEventListener('pagehide',()=>timer&&gravar());
+document.addEventListener('visibilitychange',()=>timer&&gravar());
+
+function seletor(){$('sel').replaceChildren(...todas.map(v=>el('option',{value:v.id,textContent:[v.empreendimento||'Sem nome',v.unidade,v.data.split('-').reverse().join('/')].filter(Boolean).join(' · ')})));$('sel').value=V.id}
+
+function reduzir(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),i=new Image();
+ i.onload=()=>{const k=Math.min(1,1200/Math.max(i.width,i.height)),c=el('canvas',{width:i.width*k,height:i.height*k});
+  c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res({src:c.toDataURL('image/jpeg',.72),w:c.width,h:c.height})};
+ i.onerror=rej;i.src=u})}
+
+function blocoFotos(item){const box=el('div'),grade=el('div',{className:'fotos'});
+ const draw=()=>grade.replaceChildren(...V.fotos.filter(f=>f.item===item).map(f=>{
+  const d=el('input',{type:'text',placeholder:'Descrição',value:f.desc});d.oninput=()=>{f.desc=d.value;salvar()};
+  const x=el('button',{textContent:'Remover foto'});x.onclick=()=>{if(x.dataset.c){V.fotos.splice(V.fotos.indexOf(f),1);gravar();draw()}else{x.dataset.c=1;x.textContent='Toque para confirmar'}};
+  return el('div',{className:'foto'},el('img',{src:f.src,alt:f.desc||'Foto'}),d,x)}));
+ const inp=el('input',{type:'file',accept:'image/*',multiple:true});
+ inp.onchange=async()=>{const alvo=V;for(const file of inp.files){try{alvo.fotos.push({...await reduzir(file),item,desc:''})}catch(e){msg('Não foi possível ler uma das fotos.')}}inp.value='';if(alvo===V){gravar();draw()}};
+ box.append(grade,el('label',{className:'btn addf'},'📷 Adicionar foto',inp));draw();return box}
+
+function contar(){const c={ok:0,no:0,na:0};Object.values(V.itens).forEach(i=>i.s&&c[i.s]++);c.pend=ITENS.length-c.ok-c.no-c.na;return c}
+function progresso(){const c=contar();$('prog').textContent=`${c.ok} atendidos · ${c.no} não atendidos · ${c.pend} pendentes`;
+ document.querySelectorAll('details').forEach(d=>{const l=ITENS.filter(i=>i.g===d.dataset.g);d.querySelector('summary span').textContent=`${l.filter(i=>V.itens[i.n]?.s).length}/${l.length}`})}
+
+function mostrar(){CAMPOS.forEach(k=>$(k).value=V[k]);msg('');
+ $('lista').replaceChildren(...GRUPOS.map(([g],gi)=>{const d=el('details',{open:gi===0},el('summary',{},g,el('span')));d.dataset.g=g;
+  ITENS.filter(i=>i.g===g).forEach(i=>{const st=V.itens[i.n]||(V.itens[i.n]={s:'',o:''});
+   const seg=el('div',{className:'seg'});
+   [['ok','Atendido'],['no','Não atendido'],['na','Não se aplica']].forEach(([k,n])=>{const b=el('button',{className:k,textContent:n});b.ariaPressed=st.s===k;
+    b.onclick=()=>{st.s=st.s===k?'':k;[...seg.children].forEach(x=>x.ariaPressed=x.className===st.s);progresso();gravar()};seg.append(b)});
+   const o=el('textarea',{rows:2,placeholder:'Observação',value:st.o});o.oninput=()=>{st.o=o.value;salvar()};
+   d.append(el('div',{className:'card'},el('div',{},el('b',{textContent:i.n+'. '}),i.t),seg,o,blocoFotos(i.n)))});
+  return d}));
+ $('gerais').replaceChildren(blocoFotos(0));
+ [...$('status').children].forEach(b=>b.ariaPressed=b.dataset.v===V.status);
+ $('del').textContent='Excluir esta vistoria';delete $('del').dataset.c;progresso()}
+
+CAMPOS.forEach(k=>$(k).oninput=()=>{V[k]=$(k).value;salvar();if(k!=='obs'&&k!=='endereco')seletor()});
+[...$('status').children].forEach(b=>b.onclick=()=>{V.status=V.status===b.dataset.v?'':b.dataset.v;[...$('status').children].forEach(x=>x.ariaPressed=x.dataset.v===V.status);gravar()});
+function trocar(v){if(timer)gravar();V=v;seletor();mostrar()}
+$('sel').onchange=()=>trocar(todas.find(v=>v.id==$('sel').value));
+$('nova').onclick=()=>{const v=nova();v.empreendimento=V.empreendimento;v.endereco=V.endereco;todas.unshift(v);trocar(v);gravar();scrollTo(0,0)};
+$('del').onclick=()=>{const b=$('del');if(!b.dataset.c){b.dataset.c=1;b.textContent='Toque de novo para excluir';return}
+ clearTimeout(timer);timer=null;try{db&&db.transaction('v','readwrite').objectStore('v').delete(V.id)}catch(e){}
+ todas=todas.filter(v=>v!==V);if(!todas.length)todas=[nova()];V=todas[0];seletor();mostrar();scrollTo(0,0)};
+
+const lim=s=>String(s).replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/[–—]/g,'-').replace(/[^\n\x20-\xff]/g,'');
+function montarPDF(){
+ const d=new jspdf.jsPDF({unit:'mm',format:'a4'}),X=10,W=190,FIM=282;let y=10;
+ const cols=[10,70,24,86];
+ const fonte=(s,b,c=0)=>{d.setFontSize(s);d.setFont('helvetica',b?'bold':'normal');d.setTextColor(c)};
+ const faixa=(t,h,fill,cor,s)=>{d.setFillColor(...fill);d.rect(X,y,W,h,'F');fonte(s,true,cor);d.text(lim(t),X+2,y+h/2+1.3);y+=h};
+ const NAVY=[31,56,100],CLARO=[217,225,242];
+ const cab=()=>{let x=X;d.setDrawColor(160);['Nº','Item','Situação','Observações'].forEach((t,i)=>{d.setFillColor(...NAVY);d.rect(x,y,cols[i],7,'FD');fonte(9,true,255);d.text(t,x+2,y+4.6);x+=cols[i]});y+=7};
+ const pagina=()=>{d.addPage();y=10};
+ faixa('CHECKLIST DE RECEBIMENTO DE UNIDADE',11,NAVY,255,13);y+=2;
+ [['Empreendimento',V.empreendimento],['Endereço',V.endereco],['Unidade / Bloco',V.unidade],['Data da vistoria',V.data.split('-').reverse().join('/')],['Status',V.status||'Não definido']].forEach(([k,v])=>{
+  fonte(10,false);const l=d.splitTextToSize(lim(v),W-48),h=Math.max(7,l.length*4.3+2.7);d.setDrawColor(160);d.setFillColor(...CLARO);d.rect(X,y,45,h,'FD');d.rect(X+45,y,W-45,h);
+  fonte(10,true);d.text(k,X+2,y+4.8);fonte(10,k==='Status',k!=='Status'?0:v==='APROVADO'?[0]:0);
+  if(k==='Status'&&V.status)d.setTextColor(...(V.status==='APROVADO'?[27,127,69]:[179,38,30]));d.text(l,X+47,y+4.8);y+=h});
+ const c=contar();y+=5;fonte(9,true);d.text(`Itens: ${ITENS.length}  |  Atendidos: ${c.ok}  |  Não atendidos: ${c.no}  |  Não se aplica: ${c.na}  |  Pendentes: ${c.pend}`,105,y,{align:'center'});y+=4;cab();
+ let grupo='';
+ ITENS.forEach(i=>{const st=V.itens[i.n]||{s:'',o:''};fonte(8.5,false);
+  const a=d.splitTextToSize(lim(i.t),cols[1]-4),o=d.splitTextToSize(lim(st.o),cols[3]-4);
+  const novo=i.g!==grupo;let resto=o,primeira=true;
+  do{let h=Math.max(9,Math.max(primeira?a.length:0,resto.length)*3.6+3);
+   if(y+Math.min(h,60)+(novo&&primeira?7:0)>FIM){pagina();cab();if(!(novo&&primeira))faixa(i.g.toUpperCase()+' (continuação)',7,CLARO,NAVY[0],9)}
+   if(novo&&primeira){faixa(i.g.toUpperCase(),7,CLARO,NAVY[0],9);grupo=i.g}
+   const cabem=Math.max(1,Math.floor((FIM-y-3)/3.6)),parte=resto.slice(0,cabem);resto=resto.slice(cabem);
+   h=Math.max(9,Math.max(primeira?a.length:0,parte.length)*3.6+3);
+   let x=X;d.setDrawColor(160);cols.forEach(w=>{d.rect(x,y,w,h);x+=w});
+   fonte(8.5,false);if(primeira){d.text(String(i.n),X+3,y+4.5);d.text(a,X+cols[0]+2,y+4.5);
+    if(st.s){const [t,cor]={ok:['Atendido',[27,127,69]],no:['Não atendido',[179,38,30]],na:['Não se aplica',[107,114,128]]}[st.s];fonte(8.5,true);d.setTextColor(...cor);d.text(t,X+cols[0]+cols[1]+2,y+4.5)}}
+   fonte(8.5,false);d.text(parte,X+cols[0]+cols[1]+cols[2]+2,y+4.5);y+=h;primeira=false}while(resto.length)});
+ if(V.obs.trim()){fonte(10,false);const l=d.splitTextToSize(lim(V.obs),W-4);
+  if(y+20>FIM)pagina();y+=5;faixa('OBSERVAÇÕES GERAIS',7,NAVY,255,10);y+=1;fonte(10,false);
+  l.forEach(t=>{if(y+5>FIM)pagina();y+=4.6;d.text(t,X+2,y)})}
+ if(y+30>FIM)pagina();y+=22;d.setDrawColor(0);d.line(20,y,90,y);d.line(120,y,190,y);fonte(9,false);
+ d.text('Responsável pela vistoria',55,y+5,{align:'center'});d.text('Representante da construtora',155,y+5,{align:'center'});
+ [...V.fotos].sort((a,b)=>(a.item||999)-(b.item||999)).forEach((f,k)=>{const p=k%6;
+  if(p===0){pagina();faixa('REGISTRO FOTOGRÁFICO',10,NAVY,255,12)}
+  const bx=X+(p%2)*96,by=23+Math.floor(p/2)*87,bw=94,bh=70,e=Math.min(bw/f.w,bh/f.h);
+  d.setDrawColor(160);d.rect(bx,by,bw,bh+14);d.addImage(f.src,'JPEG',bx+(bw-f.w*e)/2,by+(bh-f.h*e)/2,f.w*e,f.h*e);
+  fonte(8.5,false);d.text(d.splitTextToSize(lim(`Foto ${k+1}${f.item?' | Item '+f.item:''}${f.desc?' - '+f.desc:''}`),bw-4).slice(0,3),bx+2,by+bh+4)});
+ const n=d.getNumberOfPages();for(let p=1;p<=n;p++){d.setPage(p);fonte(8,false,100);d.text(`Página ${p} de ${n}`,105,290,{align:'center'})}
+ return d}
+
+$('pdf').onclick=async()=>{const b=$('pdf');b.disabled=true;msg('Gerando PDF…');
+ try{if(!window.jspdf)throw new Error('sem biblioteca');
+  const blob=montarPDF().output('blob');
+  const nome=('Vistoria '+[V.empreendimento,V.unidade,V.data].filter(Boolean).join(' ')).replace(/[^\p{L}\p{N} ._-]/gu,'-')+'.pdf';
+  const dl=await dlP;
+  if(dl)await dl.save({filename:nome,data:blob});
+  else if(window.claude?.use){throw new Error('download indisponível')}
+  else{const a=el('a',{href:URL.createObjectURL(blob),download:nome});document.body.append(a);a.click();a.remove()}
+  msg('PDF gerado.')}
+ catch(e){msg('Não foi possível salvar o PDF. Verifique a conexão, confirme o download e tente de novo.')}
+ b.disabled=false};
+
+(async()=>{db=await abrir();
+ if(db)todas=await new Promise(r=>{const q=db.transaction('v').objectStore('v').getAll();q.onsuccess=()=>r(q.result.sort((a,b)=>b.id-a.id));q.onerror=()=>r([])});
+ if(!todas.length)todas=[nova()];V=todas[0];seletor();mostrar();if(!db)falha()})();
+</script>
+</body>
+</html>
