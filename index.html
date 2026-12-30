@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vistoria de Recebimento de Unidade</title>
 <style>
-:root{--bg:#f2f4f8;--card:#fff;--tx:#16202e;--mut:#5b6677;--line:#d5dbe5;--navy:#1f3864;--ok:#1b7f45;--no:#b3261e;--na:#6b7280}
+:root{--bg:#f2f4f8;--card:#fff;--tx:#16202e;--mut:#5b6677;--line:#d5dbe5;--navy:#1f3864;--ok:#1b7f45;--no:#b3261e;--na:#6b7280;--pe:#8a5a00}
 @media(prefers-color-scheme:dark){:root{--bg:#10141b;--card:#1a212c;--tx:#e8ecf3;--mut:#9aa6b8;--line:#2f3a4b;--navy:#2c4a80}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,sans-serif}
@@ -16,9 +16,9 @@ main{max-width:640px;margin:0 auto;padding:12px 12px 40px}
 label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
 input[type=text],input[type=date],textarea,select{width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
 button,.btn{font:inherit;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:8px 12px;cursor:pointer}
-.seg{display:flex;gap:6px;margin:10px 0 8px}.seg button{flex:1;font-size:14px;padding:6px}
+.seg{display:flex;gap:6px;margin:10px 0 8px}.itens{display:grid;grid-template-columns:1fr 1fr}.seg button{flex:1;font-size:14px;padding:6px}
 .seg button[aria-pressed=true]{color:#fff;font-weight:700}
-.seg .ok[aria-pressed=true]{background:var(--ok)}.seg .no[aria-pressed=true]{background:var(--no)}.seg .na[aria-pressed=true]{background:var(--na)}
+.seg .ok[aria-pressed=true]{background:var(--ok)}.seg .no[aria-pressed=true]{background:var(--no)}.seg .na[aria-pressed=true]{background:var(--na)}.seg .pe[aria-pressed=true]{background:var(--pe)}
 details{margin-bottom:10px}summary{background:var(--navy);color:#fff;border-radius:8px;padding:12px;font-weight:600;cursor:pointer}
 summary span{float:right;margin-left:8px;font-weight:400;opacity:.85}
 summary::after{content:"";display:block;clear:both}
@@ -101,9 +101,9 @@ function progresso(){const c=contar();$('prog').textContent=`${c.ok} atendidos �
 function mostrar(){CAMPOS.forEach(k=>$(k).value=V[k]);msg('');
  $('lista').replaceChildren(...GRUPOS.map(([g],gi)=>{const d=el('details',{open:gi===0},el('summary',{},g,el('span')));d.dataset.g=g;
   ITENS.filter(i=>i.g===g).forEach(i=>{const st=V.itens[i.n]||(V.itens[i.n]={s:'',o:''});
-   const seg=el('div',{className:'seg'});
-   [['ok','Atendido'],['no','Não atendido'],['na','Não se aplica']].forEach(([k,n])=>{const b=el('button',{className:k,textContent:n});b.ariaPressed=st.s===k;
-    b.onclick=()=>{st.s=st.s===k?'':k;[...seg.children].forEach(x=>x.ariaPressed=x.className===st.s);progresso();gravar()};seg.append(b)});
+   const seg=el('div',{className:'seg itens'});
+   [['ok','Atendido'],['no','Não atendido'],['na','Não se aplica'],['pe','Pendente']].forEach(([k,n])=>{const b=el('button',{className:k,textContent:n});b.ariaPressed=(st.s||'pe')===k;
+    b.onclick=()=>{st.s=(k==='pe'||st.s===k)?'':k;[...seg.children].forEach(x=>x.ariaPressed=x.className===(st.s||'pe'));progresso();gravar()};seg.append(b)});
    const o=el('textarea',{rows:2,placeholder:'Observação',value:st.o});o.oninput=()=>{st.o=o.value;salvar()};
    d.append(el('div',{className:'card'},el('div',{},el('b',{textContent:i.n+'. '}),i.t),seg,o,blocoFotos(i.n)))});
   return d}));
@@ -146,7 +146,7 @@ function montarPDF(){
    h=Math.max(9,Math.max(primeira?a.length:0,parte.length)*3.6+3);
    let x=X;d.setDrawColor(160);cols.forEach(w=>{d.rect(x,y,w,h);x+=w});
    fonte(8.5,false);if(primeira){d.text(String(i.n),X+3,y+4.5);d.text(a,X+cols[0]+2,y+4.5);
-    if(st.s){const [t,cor]={ok:['Atendido',[27,127,69]],no:['Não atendido',[179,38,30]],na:['Não se aplica',[107,114,128]]}[st.s];fonte(8.5,true);d.setTextColor(...cor);d.text(t,X+cols[0]+cols[1]+2,y+4.5)}}
+    const [t,cor]={ok:['Atendido',[27,127,69]],no:['Não atendido',[179,38,30]],na:['Não se aplica',[107,114,128]],pe:['Pendente',[138,90,0]]}[st.s||'pe'];fonte(8.5,true);d.setTextColor(...cor);d.text(t,X+cols[0]+cols[1]+2,y+4.5)}
    fonte(8.5,false);d.text(parte,X+cols[0]+cols[1]+cols[2]+2,y+4.5);y+=h;primeira=false}while(resto.length)});
  if(V.obs.trim()){fonte(10,false);const l=d.splitTextToSize(lim(V.obs),W-4);
   if(y+20>FIM)pagina();y+=5;faixa('OBSERVAÇÕES GERAIS',7,NAVY,255,10);y+=1;fonte(10,false);
