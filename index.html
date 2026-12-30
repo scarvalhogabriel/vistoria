@@ -51,7 +51,7 @@ details .card{margin:8px 0 0}
  <label for="obs">Observações gerais</label><textarea id="obs" rows="4"></textarea>
  <label>Status da vistoria</label>
  <div class="seg" id="status"><button class="ok" data-v="APROVADO">Aprovado</button><button class="no" data-v="REPROVADO">Reprovado</button></div>
- <button id="salvarPadrao" style="width:100%;margin-top:8px">Salvar problemas como padrão do empreendimento</button>
+ <button id="salvarPadrao" style="width:100%;margin-top:8px">Salvar como padrão do empreendimento</button>
  <button id="apagarPadrao" style="width:100%;margin-top:8px">Apagar padrão deste empreendimento</button>
  <div id="msgPadrao" role="status"></div>
  <button class="primary" id="pdf">Gerar PDF</button>
@@ -122,17 +122,19 @@ CAMPOS.forEach(k=>$(k).oninput=()=>{V[k]=$(k).value;salvar();if(k!=='obs'&&k!=='
 const chave=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 function padroes(){try{return JSON.parse(localStorage.getItem('padroes'))||{}}catch(e){return{}}}
 function gravarPadroes(p){try{localStorage.setItem('padroes',JSON.stringify(p));return true}catch(e){return false}}
-function aplicarPadrao(){const p=padroes()[chave(V.empreendimento)];if(!p)return;let n=0;
- Object.entries(p.itens).forEach(([k,m])=>{const st=V.itens[k]||(V.itens[k]={s:'',o:''});if(!st.s&&!st.o){Object.assign(st,{s:'no',o:m.o,p:true});n++}});
- const end=!V.endereco&&p.endereco;if(end)V.endereco=p.endereco;
- if(n||end){gravar();mostrar();$('aviso').textContent=n?`Padrão aplicado: ${n} ${n>1?'itens marcados':'item marcado'} como Não atendido. Confira cada um.`:'Endereço preenchido pelo padrão.'}}
+function aplicarPadrao(){const p=padroes()[chave(V.empreendimento)];if(!p)return;let n=0,mudou=false;
+ const intacta=!V.obs&&!V.status&&Object.values(V.itens).every(i=>!i.s&&!i.o);
+ ['endereco','obs','status','data'].forEach(k=>{if(p[k]&&p[k]!==V[k]&&(!V[k]||(k==='data'&&intacta))){V[k]=p[k];mudou=true}});
+ Object.entries(p.itens).forEach(([k,m])=>{const st=V.itens[k]||(V.itens[k]={s:'',o:''}),ms=m.s??'no';
+  if(!st.s&&!st.o&&(ms||m.o)){Object.assign(st,{s:ms,o:m.o,p:true});n++}});
+ if(n||mudou){gravar();seletor();mostrar();$('aviso').textContent=`Padrão aplicado${n?` em ${n} ${n>1?'itens':'item'}`:''}. Preencha a unidade e confira a data e cada item antes de gerar o PDF.`}}
 $('empreendimento').onchange=aplicarPadrao;
 $('salvarPadrao').onclick=()=>{const m=t=>$('msgPadrao').textContent=t,k=chave(V.empreendimento);
  if(!k)return m('Preencha o nome do empreendimento primeiro.');
- const itens={};ITENS.forEach(i=>{const st=V.itens[i.n];if(st?.s==='no')itens[i.n]={o:st.o}});
- const n=Object.keys(itens).length;if(!n)return m('Marque ao menos um item como Não atendido.');
- const p=padroes();p[k]={endereco:V.endereco,itens};
- m(gravarPadroes(p)?`Padrão salvo para ${V.empreendimento}, com ${n} ${n>1?'itens':'item'}.`:'Não foi possível salvar o padrão neste navegador.')};
+ const itens={};ITENS.forEach(i=>{const st=V.itens[i.n];if(st&&(st.s||st.o))itens[i.n]={s:st.s,o:st.o}});
+ const p=padroes();p[k]={endereco:V.endereco,data:V.data,obs:V.obs,status:V.status,itens};
+ const n=Object.keys(itens).length;
+ m(gravarPadroes(p)?`Padrão salvo para ${V.empreendimento}, com ${n} ${n===1?'item':'itens'}. As fotos não entram.`:'Não foi possível salvar o padrão neste navegador.')};
 $('apagarPadrao').onclick=()=>{const p=padroes(),k=chave(V.empreendimento),tinha=k in p;delete p[k];gravarPadroes(p);
  $('msgPadrao').textContent=tinha?'Padrão apagado.':'Não há padrão salvo para este empreendimento.'};
 function trocar(v){if(timer)gravar();V=v;seletor();mostrar()}
