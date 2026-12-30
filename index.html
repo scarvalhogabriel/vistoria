@@ -30,7 +30,7 @@ details .card{margin:8px 0 0}
 .addf{display:inline-block;margin-top:8px}.addf input{display:none}
 .primary{width:100%;background:var(--navy);color:#fff;font-weight:700;margin-top:8px}
 .row{display:flex;gap:8px}.row select{flex:1}
-#msg{font-size:14px;margin-top:8px}
+#msg{font-size:14px;margin-top:8px}#msg button{margin-top:6px}.card.falta{border:2px solid var(--no)}
 </style>
 </head>
 <body>
@@ -94,18 +94,18 @@ function blocoFotos(item){const box=el('div'),grade=el('div',{className:'fotos'}
  inp.onchange=async()=>{const alvo=V;for(const file of inp.files){try{alvo.fotos.push({...await reduzir(file),item,desc:''})}catch(e){msg('Não foi possível ler uma das fotos.')}}inp.value='';if(alvo===V){gravar();draw()}};
  box.append(grade,el('label',{className:'btn addf'},'📷 Adicionar foto',inp));draw();return box}
 
-function contar(){const c={ok:0,no:0,na:0};Object.values(V.itens).forEach(i=>i.s&&c[i.s]++);c.pend=ITENS.length-c.ok-c.no-c.na;return c}
-function progresso(){const c=contar();$('prog').textContent=`${c.ok} atendidos · ${c.no} não atendidos · ${c.pend} pendentes`;
+function contar(){const c={ok:0,no:0,na:0,pe:0};Object.values(V.itens).forEach(i=>i.s&&c[i.s]++);c.sem=ITENS.length-c.ok-c.no-c.na-c.pe;c.pend=c.pe+c.sem;return c}
+function progresso(){const c=contar();$('prog').textContent=`${c.ok} atendidos · ${c.no} não atendidos · ${c.pe} pendentes · ${c.sem} sem resposta`;
  document.querySelectorAll('details').forEach(d=>{const l=ITENS.filter(i=>i.g===d.dataset.g);d.querySelector('summary span').textContent=`${l.filter(i=>V.itens[i.n]?.s).length}/${l.length}`})}
 
 function mostrar(){CAMPOS.forEach(k=>$(k).value=V[k]);msg('');
  $('lista').replaceChildren(...GRUPOS.map(([g],gi)=>{const d=el('details',{open:gi===0},el('summary',{},g,el('span')));d.dataset.g=g;
   ITENS.filter(i=>i.g===g).forEach(i=>{const st=V.itens[i.n]||(V.itens[i.n]={s:'',o:''});
    const seg=el('div',{className:'seg itens'});
-   [['ok','Atendido'],['no','Não atendido'],['na','Não se aplica'],['pe','Pendente']].forEach(([k,n])=>{const b=el('button',{className:k,textContent:n});b.ariaPressed=(st.s||'pe')===k;
-    b.onclick=()=>{st.s=(k==='pe'||st.s===k)?'':k;[...seg.children].forEach(x=>x.ariaPressed=x.className===(st.s||'pe'));progresso();gravar()};seg.append(b)});
+   [['ok','Atendido'],['no','Não atendido'],['na','Não se aplica'],['pe','Pendente']].forEach(([k,n])=>{const b=el('button',{className:k,textContent:n});b.ariaPressed=st.s===k;
+    b.onclick=()=>{st.s=st.s===k?'':k;[...seg.children].forEach(x=>x.ariaPressed=x.className===st.s);if(st.s){seg.parentElement.classList.remove('falta');msg('')}progresso();gravar()};seg.append(b)});
    const o=el('textarea',{rows:2,placeholder:'Observação',value:st.o});o.oninput=()=>{st.o=o.value;salvar()};
-   d.append(el('div',{className:'card'},el('div',{},el('b',{textContent:i.n+'. '}),i.t),seg,o,blocoFotos(i.n)))});
+   d.append(el('div',{className:'card',id:'item'+i.n},el('div',{},el('b',{textContent:i.n+'. '}),i.t),seg,o,blocoFotos(i.n)))});
   return d}));
  $('gerais').replaceChildren(blocoFotos(0));
  [...$('status').children].forEach(b=>b.ariaPressed=b.dataset.v===V.status);
@@ -161,7 +161,12 @@ function montarPDF(){
  const n=d.getNumberOfPages();for(let p=1;p<=n;p++){d.setPage(p);fonte(8,false,100);d.text(`Página ${p} de ${n}`,105,290,{align:'center'})}
  return d}
 
-$('pdf').onclick=async()=>{const b=$('pdf');b.disabled=true;msg('Gerando PDF…');
+function faltando(){const f=ITENS.filter(i=>!V.itens[i.n]?.s);if(!f.length)return false;
+ f.forEach(i=>$('item'+i.n).classList.add('falta'));
+ msg(`PDF não gerado: falta marcar a situação de ${f.length} ${f.length>1?'itens':'item'} (nº ${f.map(i=>i.n).join(', ')}).`);
+ const ir=el('button',{textContent:'Ir para o item '+f[0].n});ir.onclick=()=>{const c=$('item'+f[0].n);c.closest('details').open=true;c.scrollIntoView({block:'center'})};
+ $('msg').append(el('br'),ir);return true}
+$('pdf').onclick=async()=>{if(faltando())return;const b=$('pdf');b.disabled=true;msg('Gerando PDF…');
  try{if(!window.jspdf)throw new Error('sem biblioteca');
   const blob=montarPDF().output('blob');
   const nome=('Vistoria '+[V.empreendimento,V.unidade,V.data].filter(Boolean).join(' ')).replace(/[^\p{L}\p{N} ._-]/gu,'-')+'.pdf';
